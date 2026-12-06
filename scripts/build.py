@@ -7,7 +7,6 @@ GITHUB_TOKEN) and writes assets/*.svg. Standard library only.
 import datetime as dt
 import json
 import os
-import textwrap
 import urllib.request
 from html import escape
 from pathlib import Path
@@ -25,29 +24,16 @@ MONO = "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',m
 SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 LANG_COLOR = {"PowerShell": "#5391fe", "GDScript": "#478cbf"}  # too dark on this background otherwise
 
-ICON_REPO = "M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"
-ICON_STAR = "M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"
 ICON_BRANCH = "M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"
 
 REDUCED = "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
-
-PROJECTS = [
-    dict(repo="script-logs", tag="Claude Code mod", motif="logs",
-         desc="A live pane for the background scripts Claude runs and whatever it is monitoring."),
-    dict(repo="claude-statusline", tag="Claude Code status line", motif="bars",
-         desc="Multi-line status line: context bar, git branch, quota bars, CPU/RAM and Spotify."),
-    dict(repo="octoprint-filament-dryer-plugin", title="filament-dryer-plugin", tag="3D printing", motif="heat",
-         desc="OctoPrint plugin and controller firmware for running a filament dryer from the printer UI."),
-    dict(repo="GMTK-Game-Jam-2025", title="Hydration Nation", tag="GMTK Game Jam 2025", motif="loop",
-         desc="A Godot game about breaking a time loop. One minute, then the level resets."),
-]
 
 QUERY = """
 { user(login: "%s") {
     createdAt
     repositories(ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC, first: 100) {
       totalCount
-      nodes { name stargazerCount primaryLanguage { name color }
+      nodes { name
               languages(first: 12, orderBy: {field: SIZE, direction: DESC}) { edges { size node { name color } } } }
     }
     contributionsCollection { contributionCalendar {
@@ -204,71 +190,9 @@ def header(user, days):
     return svg(W, H, "".join(b), "".join(css), label)
 
 
-# ---------- project cards ----------
-
-def motif(kind):
-    if kind == "logs":
-        rows = []
-        for i, (c, w1, w2, cls) in enumerate(((PINK, 62, 34, ' class="p"'), (GREEN, 50, 44, ""), (RED, 56, 26, ""))):
-            y = 42 + i * 27
-            rows.append(f'<circle{cls} cx="304" cy="{y}" r="4" fill="{c}"/>'
-                        f'<rect x="316" y="{y - 7}" width="{w1}" height="5" rx="2.5" fill="{LINE}"/>'
-                        f'<rect x="316" y="{y + 2}" width="{w2}" height="5" rx="2.5" fill="{LINE}"/>')
-        return "".join(rows), "@keyframes p{50%{opacity:.25}}.p{animation:p 1.6s ease-in-out infinite}"
-    if kind == "bars":
-        out, n = [], 0
-        for r, (c, fill) in enumerate(((GREEN, 3), (YELLOW, 6), (PINK, 9))):
-            for i in range(10):
-                on = i < fill
-                d = f' class="s" style="animation-delay:{.25 + n * .06:.2f}s"' if on else ""
-                n += on
-                out.append(f'<rect{d} x="{300 + i * 9}" y="{36 + r * 27}" width="6" height="13" rx="1.5" '
-                           f'fill="{c if on else LINE}"/>')
-        return "".join(out), "@keyframes s{from{opacity:.12}}.s{animation:s .3s both}"
-    if kind == "heat":
-        return (f'<path d="M298 50H390" stroke="{LINE}" stroke-width="2" stroke-dasharray="3 5"/>'
-                f'<path d="M298 106H390" stroke="{LINE}" stroke-width="2"/>'
-                f'<path class="h" pathLength="100" d="M298 104C322 104 322 50 346 50S368 50 390 50" fill="none" '
-                f'stroke="{YELLOW}" stroke-width="3" stroke-linecap="round"/>'
-                + mono(390, 38, "°C", 11, MUTED, anchor="end")[0],
-                "@keyframes h{from{stroke-dashoffset:100}}.h{stroke-dasharray:100;animation:h 1.8s .3s ease-out both}")
-    if kind == "loop":
-        c = 201.06  # 2*pi*32
-        return (f'<circle cx="345" cy="72" r="32" fill="none" stroke="{LINE}" stroke-width="5"/>'
-                f'<circle class="l" cx="345" cy="72" r="32" fill="none" stroke="{PINK}" stroke-width="5" '
-                f'stroke-linecap="round" stroke-dasharray="{c}" stroke-dashoffset="{c * .25:.1f}" transform="rotate(-90 345 72)"/>'
-                + mono(345, 77, "1:00", 14, TEXT, 600, "middle")[0],
-                f"@keyframes l{{from{{stroke-dashoffset:{c}}}to{{stroke-dashoffset:0}}}}.l{{animation:l 6s linear infinite}}")
-    return "", ""
-
-
-def card(p, repo):
-    W, H = 410, 160
-    art, css = motif(p["motif"])
-    b = [frame(W, H, 10), eyebrow(22, 30, p["tag"])]
-    b.append(icon(ICON_REPO, 22, 42, MUTED, 0.95))
-    b.append(f'<text x="45" y="55" font-family="{MONO}" font-size="16" font-weight="700" fill="{TEXT}">'
-             f'{escape(p.get("title", p["repo"]))}</text>')
-    for i, line in enumerate(textwrap.wrap(p["desc"], 40)[:3]):
-        b.append(f'<text x="22" y="{81 + i * 18}" font-family="{SANS}" font-size="13" fill="{MUTED}">{escape(line)}</text>')
-    lang = repo.get("primaryLanguage") or {}
-    x = 22
-    if lang:
-        color = LANG_COLOR.get(lang["name"], lang.get("color") or MUTED)
-        b.append(f'<circle cx="{x + 5}" cy="140" r="5" fill="{color}"/>')
-        b.append(f'<text x="{x + 16}" y="144" font-family="{SANS}" font-size="12" fill="{TEXT}">{escape(lang["name"])}</text>')
-        x += 30 + len(lang["name"]) * 7
-    if repo.get("stargazerCount"):
-        b.append(icon(ICON_STAR, x, 133, MUTED, 0.85))
-        b.append(f'<text x="{x + 18}" y="144" font-family="{SANS}" font-size="12" fill="{TEXT}">{repo["stargazerCount"]}</text>')
-    b.append(art)
-    return svg(W, H, "".join(b), css, f'{p.get("title", p["repo"])}: {p["desc"]}')
-
-
 # ---------- languages ----------
 
-def languages(user):
-    W, H = 840, 132
+def lang_top(user):
     sizes, colors = {}, {}
     for r in user["repositories"]["nodes"]:
         for e in r["languages"]["edges"]:
@@ -280,7 +204,12 @@ def languages(user):
     if rest:
         top.append(("Other", sum(v for _, v in rest)))
         colors["Other"] = "#5c5a75"
-    total = sum(v for _, v in top) or 1
+    return top, colors, sum(v for _, v in top) or 1
+
+
+def languages(user):
+    W, H = 840, 132
+    top, colors, total = lang_top(user)
     x0, bw = 32, W - 64
     b = [frame(W, H), eyebrow(x0, 34, "Languages"), eyebrow(W - 32, 34, "public repos, by bytes", MUTED, "end")]
     b.append(f'<clipPath id="r"><rect x="{x0}" y="50" width="{bw}" height="10" rx="5"/></clipPath><g clip-path="url(#r)">')
@@ -376,9 +305,17 @@ def main():
     OUT.mkdir(exist_ok=True)
     act, days = activity(user)
     files = {"activity.svg": act, "header.svg": header(user, days), "languages.svg": languages(user)}
-    repos = {r["name"]: r for r in user["repositories"]["nodes"]}
-    for p in PROJECTS:
-        files[f"card-{p['repo'].lower()}.svg"] = card(p, repos.get(p["repo"], {}))
+    top, colors, total = lang_top(user)
+    cur, best = streaks(days)
+    files["data.json"] = json.dumps({
+        "updated": days[-1][0],
+        "since": user["createdAt"][:4],
+        "repos": user["repositories"]["totalCount"],
+        "contributions": user["contributionsCollection"]["contributionCalendar"]["totalContributions"],
+        "streak": cur, "longestStreak": best,
+        "languages": [{"name": n, "color": colors[n], "pct": round(100 * v / total, 1)} for n, v in top],
+        "days": days,
+    }, separators=(",", ":")) + chr(10)
     for name, content in files.items():
         (OUT / name).write_text(content, encoding="utf-8", newline="\n")
         print(f"wrote assets/{name} ({len(content):,} bytes)")
